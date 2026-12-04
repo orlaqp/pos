@@ -185,6 +185,55 @@ describe('ProductService.search barcode handling', () => {
         expect(res.quantity).toBeCloseTo(12998 / 100 / 4.25, 5);
     });
 
+    it.each([
+        ['EAN13_02_4_PLU_5_PRICE', 17628, 16.04],
+        ['LEGACY_4_DIGIT_PRICE', 7628, 6.94],
+    ] as const)(
+        'reads the photographed scale label using the %s profile',
+        (scaleBarcodePriceFormat, price, weight) => {
+            const product = { ...products[3], plu: '1022', price: 10.99 };
+            const res = ProductService.search([product], {
+                text: '001022176285',
+                onlyActive: true,
+                scaleBarcodePriceFormat,
+            });
+
+            expect(res.items).toEqual([product]);
+            expect(res.price).toBe(price);
+            expect(res.quantity).toBeCloseTo(weight, 2);
+        },
+    );
+
+    it.each(['1210220222000', '1210220222000\n', 'SCAN:1210220222000-END'])(
+        'reads the five-digit total from the scale label %s',
+        (text) => {
+            const product = { ...products[3], plu: '1022', price: 10.99 };
+            const res = ProductService.search([product], {
+                text,
+                onlyActive: true,
+                scaleBarcodePriceFormat: 'EAN13_02_4_PLU_5_PRICE',
+            });
+
+            expect(res.items).toEqual([product]);
+            expect(res.price).toBe(22200);
+            expect(res.quantity).toBeCloseTo(20.20, 2);
+        },
+    );
+
+    it('prioritizes an exact barcode over a scale label starting with 12', () => {
+        const weighed = { ...products[3], plu: '1022', price: 10.99 };
+        const regular = { ...products[0], barcode: '1210220222000' };
+        const res = ProductService.search([weighed, regular], {
+            text: '1210220222000',
+            onlyActive: true,
+            scaleBarcodePriceFormat: 'EAN13_02_4_PLU_5_PRICE',
+        });
+
+        expect(res.items).toEqual([regular]);
+        expect(res.price).toBeUndefined();
+        expect(res.quantity).toBeUndefined();
+    });
+
     it('falls back to legacy weighted labels for migrated tenants when new profile does not resolve', () => {
         const res = ProductService.search(products, {
             text: '204015001990',

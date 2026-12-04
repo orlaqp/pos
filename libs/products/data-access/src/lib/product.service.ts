@@ -82,7 +82,11 @@ export class ProductService {
     private static getEan13FourDigitPluFiveDigitPriceWeightedBarcodeCandidate(
         code: string
     ): WeightedBarcodeCandidate | null {
-        if (code.length < 13 || !code.startsWith('02')) {
+        const hasSupportedPrefix =
+            code.startsWith('02') ||
+            (code.length === 13 && code.startsWith('12'));
+
+        if (code.length < 13 || !hasSupportedPrefix) {
             return null;
         }
 
@@ -116,6 +120,13 @@ export class ProductService {
         if (profile === 'EAN13_02_4_PLU_5_PRICE') {
             if (ean13FourPluFivePriceCandidate) {
                 candidates.push(ean13FourPluFivePriceCandidate);
+            } else if (code.length === 12 && code.startsWith('00')) {
+                // This layout has no control digit between the PLU and price.
+                candidates.push({
+                    format: profile,
+                    plu: ProductService.normalizePlu(code.slice(2, 6)),
+                    totalPrice: Number(code.slice(6, 11)),
+                });
             }
             if (legacyCandidate) {
                 candidates.push(legacyCandidate);
