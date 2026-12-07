@@ -82,7 +82,10 @@ export class ProductService {
     private static getEan13FourDigitPluFiveDigitPriceWeightedBarcodeCandidate(
         code: string
     ): WeightedBarcodeCandidate | null {
-        if (code.length < 13 || !code.startsWith('02')) {
+        const hasSupportedPrefix =
+            code.startsWith('02') || code.startsWith('12');
+
+        if (code.length < 13 || !hasSupportedPrefix) {
             return null;
         }
 
@@ -124,7 +127,7 @@ export class ProductService {
             if (legacyCandidate) {
                 candidates.push(legacyCandidate);
             }
-            if (ean13FourPluFivePriceCandidate) {
+            if (ean13FourPluFivePriceCandidate && code.startsWith('02')) {
                 candidates.push(ean13FourPluFivePriceCandidate);
             }
         }

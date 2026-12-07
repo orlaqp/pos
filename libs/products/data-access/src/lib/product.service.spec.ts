@@ -185,6 +185,99 @@ describe('ProductService.search barcode handling', () => {
         expect(res.quantity).toBeCloseTo(12998 / 100 / 4.25, 5);
     });
 
+    it.each([
+        ['EAN13_02_4_PLU_5_PRICE', 7628, 6.94],
+        ['LEGACY_4_DIGIT_PRICE', 7628, 6.94],
+    ] as const)(
+        'preserves legacy parsing for 12-digit 00 labels with the %s profile',
+        (scaleBarcodePriceFormat, price, weight) => {
+            const product = { ...products[3], plu: '1022', price: 10.99 };
+            const res = ProductService.search([product], {
+                text: '001022176285',
+                onlyActive: true,
+                scaleBarcodePriceFormat,
+            });
+
+            expect(res.items).toEqual([product]);
+            expect(res.price).toBe(price);
+            expect(res.quantity).toBeCloseTo(weight, 2);
+        },
+    );
+
+    it.each(['1210220222000', '1210220222000\n', 'SCAN:1210220222000-END'])(
+        'reads the five-digit total from the scale label %s',
+        (text) => {
+            const product = { ...products[3], plu: '1022', price: 10.99 };
+            const res = ProductService.search([product], {
+                text,
+                onlyActive: true,
+                scaleBarcodePriceFormat: 'EAN13_02_4_PLU_5_PRICE',
+            });
+
+            expect(res.items).toEqual([product]);
+            expect(res.price).toBe(22200);
+            expect(res.quantity).toBeCloseTo(20.20, 2);
+        },
+    );
+
+    it.each(['02102202220010', '12102202220000'])(
+        'reads the five-digit scale price with trailing digits: %s',
+        (text) => {
+            const product = { ...products[3], plu: '1022', price: 10.99 };
+            const res = ProductService.search([product], {
+                text,
+                onlyActive: true,
+                scaleBarcodePriceFormat: 'EAN13_02_4_PLU_5_PRICE',
+            });
+
+            expect(res.items).toEqual([product]);
+            expect(res.price).toBe(22200);
+            expect(res.quantity).toBeCloseTo(20.20, 2);
+        },
+    );
+
+    it.each([undefined, 'LEGACY_4_DIGIT_PRICE', 'UNKNOWN'] as const)(
+        'does not create a five-digit 12-prefix candidate with the %s profile',
+        (scaleBarcodePriceFormat) => {
+            const candidates = (ProductService as any).getWeightedBarcodeCandidates(
+                '1210220222000',
+                scaleBarcodePriceFormat,
+            );
+
+            expect(candidates).toEqual([{
+                format: 'LEGACY_4_DIGIT_PRICE',
+                plu: '1022',
+                totalPrice: 2220,
+            }]);
+        },
+    );
+
+    it('preserves the existing 02 fallback for legacy profiles', () => {
+        const candidates = (ProductService as any).getWeightedBarcodeCandidates(
+            '0210220222001',
+            'LEGACY_4_DIGIT_PRICE',
+        );
+
+        expect(candidates).toEqual([
+            { format: 'LEGACY_4_DIGIT_PRICE', plu: '1022', totalPrice: 2220 },
+            { format: 'EAN13_02_4_PLU_5_PRICE', plu: '1022', totalPrice: 22200 },
+        ]);
+    });
+
+    it('prioritizes an exact barcode over a scale label starting with 12', () => {
+        const weighed = { ...products[3], plu: '1022', price: 10.99 };
+        const regular = { ...products[0], barcode: '1210220222000' };
+        const res = ProductService.search([weighed, regular], {
+            text: '1210220222000',
+            onlyActive: true,
+            scaleBarcodePriceFormat: 'EAN13_02_4_PLU_5_PRICE',
+        });
+
+        expect(res.items).toEqual([regular]);
+        expect(res.price).toBeUndefined();
+        expect(res.quantity).toBeUndefined();
+    });
+
     it('falls back to legacy weighted labels for migrated tenants when new profile does not resolve', () => {
         const res = ProductService.search(products, {
             text: '204015001990',
