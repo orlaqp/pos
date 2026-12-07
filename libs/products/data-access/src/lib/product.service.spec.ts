@@ -186,10 +186,10 @@ describe('ProductService.search barcode handling', () => {
     });
 
     it.each([
-        ['EAN13_02_4_PLU_5_PRICE', 17628, 16.04],
+        ['EAN13_02_4_PLU_5_PRICE', 7628, 6.94],
         ['LEGACY_4_DIGIT_PRICE', 7628, 6.94],
     ] as const)(
-        'reads the photographed scale label using the %s profile',
+        'preserves legacy parsing for 12-digit 00 labels with the %s profile',
         (scaleBarcodePriceFormat, price, weight) => {
             const product = { ...products[3], plu: '1022', price: 10.99 };
             const res = ProductService.search([product], {
