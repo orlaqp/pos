@@ -220,6 +220,22 @@ describe('ProductService.search barcode handling', () => {
         },
     );
 
+    it.each(['02102202220010', '12102202220000'])(
+        'reads the five-digit scale price with trailing digits: %s',
+        (text) => {
+            const product = { ...products[3], plu: '1022', price: 10.99 };
+            const res = ProductService.search([product], {
+                text,
+                onlyActive: true,
+                scaleBarcodePriceFormat: 'EAN13_02_4_PLU_5_PRICE',
+            });
+
+            expect(res.items).toEqual([product]);
+            expect(res.price).toBe(22200);
+            expect(res.quantity).toBeCloseTo(20.20, 2);
+        },
+    );
+
     it('prioritizes an exact barcode over a scale label starting with 12', () => {
         const weighed = { ...products[3], plu: '1022', price: 10.99 };
         const regular = { ...products[0], barcode: '1210220222000' };

@@ -83,8 +83,7 @@ export class ProductService {
         code: string
     ): WeightedBarcodeCandidate | null {
         const hasSupportedPrefix =
-            code.startsWith('02') ||
-            (code.length === 13 && code.startsWith('12'));
+            code.startsWith('02') || code.startsWith('12');
 
         if (code.length < 13 || !hasSupportedPrefix) {
             return null;
