@@ -127,7 +127,7 @@ export class ProductService {
             if (legacyCandidate) {
                 candidates.push(legacyCandidate);
             }
-            if (ean13FourPluFivePriceCandidate) {
+            if (ean13FourPluFivePriceCandidate && code.startsWith('02')) {
                 candidates.push(ean13FourPluFivePriceCandidate);
             }
         }

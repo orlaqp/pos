@@ -236,6 +236,34 @@ describe('ProductService.search barcode handling', () => {
         },
     );
 
+    it.each([undefined, 'LEGACY_4_DIGIT_PRICE', 'UNKNOWN'] as const)(
+        'does not create a five-digit 12-prefix candidate with the %s profile',
+        (scaleBarcodePriceFormat) => {
+            const candidates = (ProductService as any).getWeightedBarcodeCandidates(
+                '1210220222000',
+                scaleBarcodePriceFormat,
+            );
+
+            expect(candidates).toEqual([{
+                format: 'LEGACY_4_DIGIT_PRICE',
+                plu: '1022',
+                totalPrice: 2220,
+            }]);
+        },
+    );
+
+    it('preserves the existing 02 fallback for legacy profiles', () => {
+        const candidates = (ProductService as any).getWeightedBarcodeCandidates(
+            '0210220222001',
+            'LEGACY_4_DIGIT_PRICE',
+        );
+
+        expect(candidates).toEqual([
+            { format: 'LEGACY_4_DIGIT_PRICE', plu: '1022', totalPrice: 2220 },
+            { format: 'EAN13_02_4_PLU_5_PRICE', plu: '1022', totalPrice: 22200 },
+        ]);
+    });
+
     it('prioritizes an exact barcode over a scale label starting with 12', () => {
         const weighed = { ...products[3], plu: '1022', price: 10.99 };
         const regular = { ...products[0], barcode: '1210220222000' };
